@@ -1,1 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test Charge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE game: a 16-bit castle puzzler at night
+   IDEA a dungeon map you charge up: stone halls, glowing nodes, two test charges looking for home
+   PICTURE the board fills the screen: masonry, torchlight, field lines, trails
+   COLOUR night stone blues, ember red + nodes, ice cyan − nodes, gold and mint balls
+   TYPE Pixelify Sans
+   LAYOUT slim HUD on top, board fitted to every remaining pixel, slim tray bar under it */
+:root{color-scheme:dark;--bg:#05060c;--pan:#10122a;--edge:#2a2f57;--ink:#eceeff;--mut:#8f95c6;--pos:#ff4d6d;--neg:#4cc9ff;--a:#ffd23f;--b:#3ff0a0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 "Pixelify Sans",ui-monospace,monospace;overflow:hidden}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:8px max(1.2vw,8px)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+h1{font-size:24px;margin:0 6px 0 0;line-height:1;white-space:nowrap}
+h1 span{color:var(--pos)}h1 i{font-style:normal;color:var(--neg)}
+.grow{flex:1 1 auto}
+button{font:600 15px "Pixelify Sans",monospace;color:var(--ink);background:var(--pan);border:2px solid var(--edge);border-radius:4px;min-height:40px;padding:4px 12px;cursor:pointer;box-shadow:0 3px 0 #000;white-space:nowrap}
+button:hover{border-color:var(--mut)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
+button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+button.on{border-color:var(--a);color:var(--a)}
+button.done::after{content:" ✓";color:var(--b)}
+button:disabled{opacity:.35;cursor:default}
+kbd{font:inherit;font-size:12px;color:var(--mut);margin-left:6px}
+#play{background:#0f3b2c;border-color:var(--b);color:var(--b)}
+.stage{display:grid;place-items:center;min-height:0;position:relative}
+.board{position:relative;border:3px solid #000;outline:2px solid var(--edge);border-radius:4px;box-shadow:0 10px 40px #000}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+.ov{position:absolute;inset:0;display:none;place-items:center;background:#05060cd0;text-align:center;padding:16px}
+.ov.show{display:grid}
+.ov h2{font-size:clamp(30px,6vw,56px);margin:0 0 6px;color:var(--b)}
+.ov p{margin:0 0 14px;color:var(--mut)}
+.hintbox{position:absolute;left:12px;top:10px;max-width:min(46ch,70%);background:#05060ce6;border:2px solid var(--edge);border-radius:4px;padding:8px 12px;font-size:15px;pointer-events:none}
+.hintbox b{color:var(--a);display:block;font-size:18px}
+.hintbox.hide{display:none}
+.lab{color:var(--mut);font-size:14px}
+.pc{min-width:58px;font-size:18px}
+.pc.p{color:var(--pos)}.pc.n{color:var(--neg)}
+.pc.sel{border-color:currentColor;background:#1b1e44}
+.status{font-weight:600;font-size:15px}
+#lv button{min-width:36px;padding:4px 8px}
+.bar{flex-wrap:nowrap}.app>.bar:first-child{overflow-x:auto;scrollbar-width:none}
+@media(max-width:1500px){kbd{display:none}button{padding:4px 10px}}
+@media(max-width:1100px){h1{font-size:20px}#lv{gap:4px}#lv button{min-width:32px;padding:4px 6px}}
+@media(max-width:640px){h1{font-size:20px}.hintbox{font-size:13px;max-width:85%}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+#edbar{display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto}#edtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#edtools button{min-height:32px;padding:2px 8px;font-size:14px}#edtools .pc{min-width:0}select,input{font:inherit;font-size:14px;color:var(--ink);background:var(--pan);border:2px solid var(--edge);border-radius:4px;min-height:32px;padding:2px 6px}input{width:min(22ch,38vw)}[hidden]{display:none!important}
+#menuov{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#05060cea;padding:8px}.mp{width:min(780px,100%);max-height:100%;overflow:auto;background:var(--pan);border:2px solid var(--edge);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}.tabs{display:flex;gap:6px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1px solid var(--edge);padding:6px 8px;border-radius:4px}.row button,.tabs button{min-height:34px}.dim{color:var(--mut);margin:0}.mp p{margin:0}textarea{width:100%;min-height:110px;font:12px ui-monospace,monospace;color:var(--ink);background:#05060c;border:2px solid var(--edge);border-radius:4px;padding:6px}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="bar"><h1>Test <span>+</span>Charge<i>−</i></h1><button id="menu">☰ Menu<kbd>M</kbd></button><div id="lv" hidden></div><span class="grow"></span>
+<button id="edit" hidden>✎ Back to editor</button><button id="play">▶ Play<kbd>Enter</kbd></button><button id="reset">Reset<kbd>R</kbd></button><button id="clear">Clear<kbd>C</kbd></button><button id="lines" class="on">Field lines<kbd>F</kbd></button><button id="help" class="on">Hint<kbd>H</kbd></button></div>
+<div class="stage" id="stage"><div id="menuov" hidden></div><div class="board" id="board"><canvas id="cv" width="768" height="432" aria-label="Puzzle board"></canvas>
+<div class="hintbox" id="hintbox"><b id="name"></b><span id="hint"></span></div>
+<div class="ov" id="ov"><div><h2 id="ovT">Level clear</h2><p id="ovP"></p><button id="next">Next level<kbd>Enter</kbd></button></div></div></div></div>
+<div id="edbar" hidden><div id="edtools"></div><span class="status" id="em" aria-live="polite"></span></div>
+<div class="bar" id="trbar"><span class="lab">Your nodes</span><span id="tray" class="bar"></span><span class="lab" style="margin-left:6px">keys 1–3</span><span class="lab" id="air"></span><span class="grow"></span><span class="status" id="status" aria-live="polite"></span></div>
+</div>
+<script>
+{
+/* ---------- physics (same engine the levels were verified with) ---------- */
+const K=150,SOFT=0.35,DT=1/120,TMAX=20,BR=0.28,T=24,E0=10,B0=1.4;
+const LEVELS=[{"name":"First push","hint":"Like charges repel, straight along the line joining them. Put your + node directly behind the gold ball, lined up with the goal.","preview":false,"qa":1,"drag":1.5,"gr":1.5,"inv":[2],"map":["################################","################################","################################","################################","################################","#######...............##########","#######...............##########","#######...............##########","#######....A.......a..##########","#######...............##########","#######...............##########","#######...............##########","################################","################################","################################","################################","################################","################################"]},{"name":"Opposites attract","hint":"The − ball flies straight at a + node. Put your node past the goal so the goal is in the way.","preview":false,"qa":-1,"drag":1.5,"gr":1.5,"inv":[2],"map":["################################","################################","################################","########.................#######","########.................#######","########.................#######","########...........a.....#######","########.................#######","########.................#######","########.................#######","########..A..............#######","########.................#######","########.................#######","################################","################################","################################","################################","################################"]},{"name":"Corner","hint":"Two nodes: one pushes, one pulls. Together they bend the path around the corner. Watch how the field lines bend between them.","preview":false,"qa":1,"drag":1.5,"gr":1.8,"inv":[2,-2],"map":["################################","################################","##############...........#######","##############...........#######","##############.......a...#######","##############...........#######","##############...........#######","#######..................#######","#######..................#######","#######..A...............#######","#######..................#######","#######..................#######","#######..................#######","################################","################################","################################","################################","################################"]},{"name":"Doorway","hint":"Walls block balls, not pushes. Line your node up so the ball threads the doorway and reaches the goal.","preview":false,"drag":1.5,"gr":2,"qa":1,"inv":[2],"map":["################################","################################","################################","##############................##","##############...........a....##","##........####................##","##........####................##","##............................##","##............................##","##....A.......................##","##........####................##","##........####................##","##........####................##","##############................##","##############................##","################################","################################","################################"]},{"name":"Headwind","hint":"An electric field pushes everything back to the left. Launch the ball hard enough to fight through it to the goal.","preview":false,"drag":0.3,"gr":1.5,"qa":1,"inv":[2],"map":["################################","################################","################################","################################","################################","################################","################################","##............................##","##..A.........................##","##.............a..............##","##............................##","################################","################################","################################","################################","################################","################################","################################"],"zones":[{"t":"E","dx":-1,"dy":0,"x":8,"y":7,"w":22,"h":4}]},{"name":"Field plates","hint":"Between charged plates the field is uniform: same push everywhere, straight up. Your node only sets the launch speed. Too fast or too slow and the arc misses.","preview":false,"qa":1,"drag":0.5,"gr":1.7,"inv":[2],"map":["################################","#####################......#####","#############....####...a..#####","#############....###.......#####","#############....###.......#####","###################........#####","######......#######.......######","######......######........######","######......#####........#######","#################........#######","################........########","#........######.........########","#...........##.........#########","#.....................##########","#......A..............###......#","#....................####......#","#...................#####......#","################################"],"zones":[{"t":"E","dx":0,"dy":-1,"x":12,"y":1,"w":9,"h":16}]},{"name":"Magnet hall","hint":"New physics: a magnetic field pushes sideways to the motion (F = qv×B). It turns the ball but never speeds it up. Launch it into the hall and let it loop.","preview":false,"qa":1,"drag":0.3,"gr":1.7,"inv":[2],"map":["################################","#........#######################","#........#######......##########","#.........#####........#########","#..........####.........#.....##","#.....A.....###.........#.....##","#.............#...a.....#.....##","#.......................########","#####...................##.....#","######..................##.....#","#######.................##.....#","#########...............##.....#","##########.............#########","###########...........##########","#############.......#####......#","#########################......#","#########################......#","################################"],"zones":[{"t":"B","s":-1,"x":14,"y":1,"w":16,"h":16}]},{"name":"Mirror hall","hint":"Same hall, opposite field: the magnet now turns the ball the other way. Launch it so the curve carries it home.","preview":false,"qa":1,"drag":0.3,"gr":1.7,"inv":[2],"map":["################################","#########################......#","#########################......#","#############.......#####......#","###########...........##########","##########.............#########","#########...............##.....#","#######.................##.....#","######..................##.....#","#####...................##.....#","#.......................########","#.............#...a.....#.....##","#.....A.....###.........#.....##","#..........####.........#.....##","#.........#####........#########","#........#######......##########","#........#######################","################################"],"zones":[{"t":"B","s":1,"x":14,"y":1,"w":16,"h":16}]},{"name":"Boomerang","hint":"The blue gate charges the ball by conduction: touch it and the ball turns −. What pushed it away now pulls it back, along a different lane.","preview":false,"qa":1,"drag":0.8,"gr":1.2,"inv":[2,2],"map":["################################","###################...##########","#############....##.d.##.....###","#############....##.d.##.....###","#############....##.d.##.....###","####...############.d.##########","####...############.d.##########","####...############.d.###...####","#####...###########.d.###...####","#####.A...#########.d.###...####","#####..........####.d.##########","###.................d.##########","###.................d.....######","###.....###.........d.....######","###.a...###########.d.....######","###.....###########.d.##########","###.....###########...##########","################################"]},{"name":"Sentries","hint":"The locked + sentries pull your − ball in and wreck it. Your nodes work from any chamber, even sealed ones.","preview":false,"qa":-1,"drag":1.5,"gr":1.2,"inv":[-2,2],"map":["################################","#...############################","#.A.#########.....##############","#...####...##.....##############","#..#####...##.....##############","#..#####....###########...######","#...#####.P.###########...######","#....####...###########...######","#......#....####################","#.........a.####################","##..........#######...##...#####","####.......########.P.##...#####","###################...##...#####","################################","####......######################","####......#########.......######","####......#########.......######","################################"]},{"name":"Round the bend","hint":"The goal is up the far arm of an L. Push the ball along the floor, then pull it up round the corner.","preview":false,"drag":1.5,"gr":1.5,"qa":1,"inv":[2,-2],"map":["################################","################################","################....############","################....############","################..a.############","################....############","################....############","################....############","################....############","################....############","################....############","##..................############","##..................############","##..A...............############","##..................############","################################","################################","################################"]},{"name":"Twin keeps","hint":"A + ball and a − ball start together. Your two nodes have to send them opposite ways around the keep: gold home and mint home.","preview":false,"qa":1,"qb":-1,"drag":1.5,"gr":1.2,"inv":[2,-2],"map":["################################","################################","######......#######......#######","####..........#####......#######","##.............####......#######","##..............################","##.a...####.....################","##...#######....##########...###","#..##########......#######...###","#..##########.A..B.#######...###","#..##########......#######...###","##############.....#############","#############.....##############","##...######.......####.......###","##...............#####.......###","##....b.........######.......###","#####.........##################","################################"]},{"name":"The Arch","hint":"Walls stop balls, not fields. Get the + ball up, over the arch and down into the goal. One node pushes, one pulls.","preview":false,"qa":1,"drag":1.5,"gr":1.2,"inv":[2,-2],"map":["################################","####...........#################","####.............###############","###.....###......###############","###....#####......#####.....####","###....#######.....####.....####","##....########.....####.....####","##....#########....#############","##....##########.a.#############","##...###########...#############","##...############...######...###","##...############...######...###","##...############...######...###","##.A.###########################","##...###########################","##...######......###############","##...######......###############","################################"]},{"name":"Pillar","hint":"The goal hides behind a pillar. Push from one side and pull from the other to curve the ball round it.","preview":false,"drag":1.5,"gr":1.2,"qa":1,"inv":[2,-2],"map":["################################","################################","################################","##............................##","##............................##","##............####............##","##............####............##","##............####............##","##..A.........####........a...##","##............####............##","##............####............##","##............####............##","##............................##","##............................##","##............................##","################################","################################","################################"]},{"name":"Pad and pull","hint":"The blue pad flips the ball to −, and a − ball is pulled toward + nodes. Use that to drag it into the goal.","preview":false,"drag":0.8,"gr":1.2,"qa":1,"inv":[2,2],"map":["################################","################################","################################","###############...............##","###############...............##","###############...............##","##...........##...............##","##...........##...............##","##..A........dd...............##","##...........dd...............##","##...........##...............##","##...........##...............##","###############...........a...##","###############...............##","###############...............##","################################","################################","################################"]},{"name":"Gauntlet","hint":"Up, over, down and hook. Three nodes, every turn matters.","preview":false,"qa":1,"drag":1.2,"gr":1.2,"inv":[2,-2,-2],"map":["################################","#########.........##############","#######............########...##","######..............#######...##","#####.......###......######...##","####......######.....######...##","###......########.....##########","##......##########....##########","##.....##....#####.....##......#","##.A..###....######....##......#","##...####....######....##......#","#..######....#######....########","#..###############......########","#..###############..a...#...####","##################......#...####","##################.....##...####","##################.....#########","################################"]}];
+function parse(L){const g={W:32,H:18,wall:[],zone:[],balls:[],goals:[],fixed:[],pads:[]};
+ L.map.forEach((row,y)=>{g.wall.push([]);g.zone.push([]);[...row].forEach((c,x)=>{g.wall[y].push(c==='#');g.zone[y].push(null);const cx=x+.5,cy=y+.5;
+  if(c==='A')g.balls[0]={x:cx,y:cy,q:L.qa};if(c==='B')g.balls[1]={x:cx,y:cy,q:L.qb};
+  if(c==='a')g.goals[0]={x:cx,y:cy,r:L.gr};if(c==='b')g.goals[1]={x:cx,y:cy,r:L.gr};
+  if('PpNn'.includes(c))g.fixed.push({x:cx,y:cy,q:{P:2,p:1,N:-2,n:-1}[c],fixed:true});
+  if(c==='u')g.pads.push({x:cx,y:cy,q:1});if(c==='d')g.pads.push({x:cx,y:cy,q:-1})})});
+ (L.zones||[]).forEach(z=>{for(let y=z.y;y<z.y+z.h;y++)for(let x=z.x;x<z.x+z.w;x++)if(!g.wall[y][x])g.zone[y][x]=z});
+ g.balls=g.balls.filter(Boolean);g.goals=g.goals.filter(Boolean);return g}
+const solid=(g,x,y)=>{const X=Math.floor(x),Y=Math.floor(y);return X<0||Y<0||X>=g.W||Y>=g.H||g.wall[Y][X]};
+const hitWall=(g,x,y)=>solid(g,x-BR,y-BR)||solid(g,x+BR,y-BR)||solid(g,x-BR,y+BR)||solid(g,x+BR,y+BR);
+const zoneAt=(g,x,y)=>{const X=Math.floor(x),Y=Math.floor(y);return X<0||Y<0||X>=g.W||Y>=g.H?null:g.zone[Y][X]};
+function field(ns,x,y){let ex=0,ey=0;for(const n of ns){const dx=x-n.x,dy=y-n.y,r2=dx*dx+dy*dy+SOFT*SOFT,r=Math.sqrt(r2),f=K*n.q/r2;ex+=f*dx/r;ey+=f*dy/r}return[ex,ey]}
+function stepBall(b,i,ns){let[ex,ey]=field(ns,b.x,b.y);const z=zoneAt(G,b.x,b.y);let fx=0,fy=0;
+ if(z&&z.t==='E'){ex+=E0*z.dx;ey+=E0*z.dy}
+ if(z&&z.t==='B'){const s=z.s*B0*b.q;fx=-s*b.vy;fy=s*b.vx}
+ b.vx+=(b.q*ex+fx-L.drag*b.vx)*DT;b.vy+=(b.q*ey+fy-L.drag*b.vy)*DT;b.x+=b.vx*DT;b.y+=b.vy*DT;
+ for(const p of G.pads)if(Math.abs(b.x-p.x)<.5&&Math.abs(b.y-p.y)<.5&&Math.sign(b.q)!==p.q)b.q=p.q*Math.abs(b.q);
+ const o=G.goals[i];if(Math.hypot(b.x-o.x,b.y-o.y)<o.r){b.st='in';b.x=o.x;b.y=o.y;return}
+ if(ns.some(n=>Math.hypot(b.x-n.x,b.y-n.y)<.55))b.st='crash';else if(hitWall(G,b.x,b.y))b.st='wall'}
 
+/* ---------- state ---------- */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let preview=null,pvKey='',li=0,L,G,placed=[],sel=0,mode='edit',balls=[],trails=[],t=0,showLines=true,showHint=true,hover=null,drag=null,cleared={},bg=null,lineCache=null,torches=[];
+try{cleared=JSON.parse(localStorage.getItem('tc2-cleared')||'{}')}catch(e){}
+const nodes=()=>[...G.fixed,...placed];
+function valid(x,y,skip){if(solid(G,x,y))return false;for(const b of G.balls)if(Math.hypot(b.x-x,b.y-y)<1.5)return false;for(const o of G.goals)if(Math.hypot(o.x-x,o.y-y)<o.r+.4)return false;for(const p of G.pads)if(Math.hypot(p.x-x,p.y-y)<1)return false;for(const n of nodes())if(n!==skip&&Math.hypot(n.x-x,n.y-y)<.9)return false;return true}
+
+/* ---------- castle art (pre-rendered per level) ---------- */
+function rng(s){return()=>(s=s*16807%2147483647)/2147483647}
+function buildBG(){const c=document.createElement('canvas');c.width=768;c.height=432;const b=c.getContext('2d');const r=rng(li*97+13);torches=[];
+ const W=(x,y)=>solid(G,x,y);
+ for(let y=0;y<18;y++)for(let x=0;x<32;x++){const X=x*T,Y=y*T;
+  if(!G.wall[y][x]){b.fillStyle=(x+y)%2?'#121530':'#10132b';b.fillRect(X,Y,T,T);b.fillStyle='#0b0d20';b.fillRect(X,Y+T-1,T,1);b.fillRect(X+T-1,Y,1,T);
+   if(r()<.25){b.fillStyle='#181c3c';b.fillRect(X+4+Math.floor(r()*14),Y+4+Math.floor(r()*14),2,2)}
+   if(W(x,y-1)){b.fillStyle='#07081499';b.fillRect(X,Y,T,7)}
+   if(W(x-1,y)){b.fillStyle='#07081466';b.fillRect(X,Y,4,T)}}
+  else{b.fillStyle='#262b52';b.fillRect(X,Y,T,T);
+   for(let row=0;row<3;row++){const off=(row+y)%2?0:12;b.fillStyle='#181b38';b.fillRect(X,Y+row*8+7,T,1);for(let k=off;k<T;k+=24)b.fillRect(X+k,Y+row*8,1,8);
+    b.fillStyle=r()<.3?'#2d3363':'#2a2f5a';b.fillRect(X+off+1,Y+row*8,Math.min(11,T-off-1),7);if(off)b.fillRect(X,Y+row*8,11,7)}
+   const fl=y+1<18&&!G.wall[y+1][x];
+   if(fl){b.fillStyle='#4a5594';b.fillRect(X,Y+T-3,T,3);b.fillStyle='#1a1e3e';b.fillRect(X,Y+T-1,T,1)}
+   if(y>0&&!W(x,y-1)){b.fillStyle='#3b4580';b.fillRect(X,Y,T,2);for(let k=0;k<T;k+=8){b.fillStyle='#3b4580';b.fillRect(X+k,Y-4,5,4)}}
+   if(fl&&(x*7+y*3)%9===0&&x>0&&x<31)torches.push([X+T/2,Y+T-8])}}
+ for(let y=0;y<18;y++)for(let x=0;x<32;x++){const z=G.zone[y][x];if(!z)continue;const X=x*T,Y=y*T;
+  if(z.t==='E'){b.fillStyle='#ffb34722';b.fillRect(X,Y,T,T);if((x+y)%2===0){const cx=X+12,cy=Y+12,ux=z.dx,uy=z.dy;b.fillStyle='#ffb347aa';b.beginPath();b.moveTo(cx+5*ux,cy+5*uy);b.lineTo(cx-4*ux-4*uy,cy-4*uy+4*ux);b.lineTo(cx-4*ux+4*uy,cy-4*uy-4*ux);b.closePath();b.fill()}
+   const up=G.zone[y-z.dy]&&G.zone[y-z.dy][x-z.dx];if(!up){b.fillStyle='#ff4d6d';if(z.dy)b.fillRect(X,z.dy<0?Y+T-3:Y,T,3);else b.fillRect(z.dx<0?X+T-3:X,Y,3,T)}
+   const dn=G.zone[y+z.dy]&&G.zone[y+z.dy][x+z.dx];if(!dn){b.fillStyle='#4cc9ff';if(z.dy)b.fillRect(X,z.dy<0?Y:Y+T-3,T,3);else b.fillRect(z.dx<0?X:X+T-3,Y,3,T)}}
+  if(z.t==='B'){b.fillStyle='#b06bff22';b.fillRect(X,Y,T,T);if((x+y)%2===0){b.strokeStyle='#b06bffaa';b.lineWidth=1;b.beginPath();b.arc(X+12,Y+12,5,0,7);b.stroke();b.fillStyle='#b06bffcc';
+   if(z.s>0)b.fillRect(X+11,Y+11,2,2);else{b.fillRect(X+9,Y+9,2,2);b.fillRect(X+13,Y+13,2,2);b.fillRect(X+13,Y+9,2,2);b.fillRect(X+9,Y+13,2,2);b.fillRect(X+11,Y+11,2,2)}}}}
+ G.pads.forEach(p=>{const X=Math.floor(p.x)*T,Y=Math.floor(p.y)*T,c=p.q>0?'#ff4d6d':'#4cc9ff';b.fillStyle=c+'44';b.fillRect(X+2,Y+2,T-4,T-4);b.fillStyle=c;b.fillRect(X+2,Y+2,T-4,2);b.fillRect(X+2,Y+T-4,T-4,2);b.fillRect(X+8,Y+11,8,2);if(p.q>0)b.fillRect(X+11,Y+8,2,8)});
+ torches.forEach(([X,Y])=>{b.fillStyle='#5a3a1a';b.fillRect(X-2,Y,4,7);b.fillStyle='#8a5a2a';b.fillRect(X-3,Y,6,2)});
+ bg=c}
+
+/* ---------- field lines (cached until nodes move) ---------- */
+function buildLines(){const ns=nodes();lineCache=[];if(!ns.length)return;
+ const pos=ns.filter(n=>n.q>0),neg=ns.filter(n=>n.q<0),dir=pos.length?1:-1,src=dir>0?pos:neg,sink=dir>0?neg:pos;
+ for(const n of src){const cnt=6*Math.abs(n.q);for(let i=0;i<cnt;i++){const a=(i+.5)/cnt*2*Math.PI;let x=n.x+.45*Math.cos(a),y=n.y+.45*Math.sin(a);const pts=[[x,y]],arr=[];
+  for(let s=0;s<800;s++){const[ex,ey]=field(ns,x,y),E=Math.hypot(ex,ey);if(!E)break;x+=dir*.1*ex/E;y+=dir*.1*ey/E;pts.push([x,y]);if(s%40===18)arr.push([x,y,dir*ex/E,dir*ey/E]);
+   if(x<-1||y<-1||x>33||y>19||sink.some(m=>Math.hypot(x-m.x,y-m.y)<.4))break}
+  lineCache.push({pts,arr})}}}
+
+/* ---------- predicted path (tutorial levels) ---------- */
+function calcPreview(){if(!L.preview||mode!=='edit'){preview=null;return}
+ const extra=hover&&sel>=0&&!drag&&valid(hover.x,hover.y)?[{x:hover.x,y:hover.y,q:L.inv[sel]}]:[];const ns=[...nodes(),...extra];
+ const key=JSON.stringify(ns.map(n=>[n.x,n.y,n.q]));if(key===pvKey)return;pvKey=key;if(!ns.length){preview=null;return}
+ const bs=G.balls.map(b=>({...b,vx:0,vy:0,st:'go'}));preview=bs.map(()=>[]);
+ for(let k=0;k<TMAX/DT;k++){let live=0;bs.forEach((b,i)=>{if(b.st!=='go')return;live++;stepBall(b,i,ns);if(k%6===0)preview[i].push([b.x,b.y])});if(!live)break}
+ preview.st=bs.map(b=>b.st)}
+/* ---------- drawing ---------- */
+const P=v=>Math.round(v*T);
+function disc(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(P(x),P(y),r,0,7);ctx.fill()}
+function sign(x,y,q,c){const X=P(x),Y=P(y);ctx.fillStyle=c;ctx.fillRect(X-4,Y-1,8,3);if(q>0)ctx.fillRect(X-1,Y-4,3,8)}
+function drawNode(n,ghost,ok){const r=6+2*Math.abs(n.q),c=n.q>0?'#ff4d6d':'#4cc9ff';
+ if(n.fixed){ctx.fillStyle='#3a3f6e';ctx.fillRect(P(n.x)-r-4,P(n.y)-r-4,2*r+8,2*r+8);ctx.fillStyle='#5b6299';ctx.fillRect(P(n.x)-r-4,P(n.y)-r-4,2*r+8,3)}
+ ctx.globalAlpha=ghost?.55:1;if(!ghost){ctx.globalAlpha=.2;disc(n.x,n.y,r+9,c);ctx.globalAlpha=1}
+ disc(n.x,n.y,r+2,'#000');disc(n.x,n.y,r,ghost&&!ok?'#4a4f75':c);ctx.globalAlpha=ghost?.35:.45;disc(n.x-.14,n.y-.14,r*.42,'#fff');ctx.globalAlpha=1;sign(n.x,n.y,n.q,'#05060c')}
+function draw(now){
+ ctx.drawImage(bg,0,0);
+ const flick=matchMedia('(prefers-reduced-motion: reduce)').matches?0:now/90;
+ torches.forEach(([X,Y],i)=>{const f=Math.sin(flick+i*1.7)*1.5;ctx.globalAlpha=.10;ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(X,Y-2,26+f*2,0,7);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#ff8c1a';ctx.fillRect(X-3,Y-7+Math.round(f/2),6,6);ctx.fillStyle='#ffe066';ctx.fillRect(X-1,Y-5+Math.round(f/2),3,3)});
+ if(showLines&&lineCache){ctx.strokeStyle='#5a63b0';ctx.fillStyle='#7b84d4';ctx.lineWidth=1;ctx.globalAlpha=.7;
+  for(const l of lineCache){ctx.beginPath();l.pts.forEach((p,i)=>i?ctx.lineTo(P(p[0])+.5,P(p[1])+.5):ctx.moveTo(P(p[0])+.5,P(p[1])+.5));ctx.stroke();
+   for(const[x,y,ux,uy]of l.arr){const X=P(x),Y=P(y);ctx.beginPath();ctx.moveTo(X+5*ux,Y+5*uy);ctx.lineTo(X-3*ux-4*uy,Y-3*uy+4*ux);ctx.lineTo(X-3*ux+4*uy,Y-3*uy-4*ux);ctx.fill()}}ctx.globalAlpha=1}
+ G.goals.forEach((g,i)=>{const c=i?'#3ff0a0':'#ffd23f',pul=flick?Math.sin(now/280)*2:0;ctx.globalAlpha=.16;disc(g.x,g.y,g.r*T,c);ctx.globalAlpha=1;ctx.strokeStyle=c;ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(P(g.x),P(g.y),g.r*T+pul,0,7);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=c;ctx.fillRect(P(g.x)-1,P(g.y)-9,3,18);ctx.fillRect(P(g.x)+2,P(g.y)-9,8,6)});
+ trails.forEach((tr,i)=>{ctx.fillStyle=i?'#3ff0a0':'#ffd23f';tr.forEach((p,j)=>{ctx.globalAlpha=.15+.65*j/tr.length;ctx.fillRect(P(p[0])-1,P(p[1])-1,3,3)})});ctx.globalAlpha=1;
+ calcPreview();if(preview)preview.forEach((p,i)=>{ctx.fillStyle=i?'#3ff0a0':'#ffd23f';ctx.globalAlpha=.85;p.forEach((q,j)=>{if(j%2===0)ctx.fillRect(P(q[0])-1,P(q[1])-1,2,2)});const e=p[p.length-1];if(e&&preview.st[i]!=='in'){ctx.strokeStyle='#ff4d6d';ctx.lineWidth=2;const X=P(e[0]),Y=P(e[1]);ctx.beginPath();ctx.moveTo(X-5,Y-5);ctx.lineTo(X+5,Y+5);ctx.moveTo(X+5,Y-5);ctx.lineTo(X-5,Y+5);ctx.stroke()}ctx.globalAlpha=1});
+ nodes().forEach(n=>drawNode(n));
+ balls.forEach((b,i)=>{const c=i?'#3ff0a0':'#ffd23f',dead=b.st!=='go'&&b.st!=='in';ctx.globalAlpha=.25;disc(b.x,b.y,13,c);ctx.globalAlpha=1;disc(b.x,b.y,9,'#000');disc(b.x,b.y,7,dead?'#6b6f8f':c);sign(b.x,b.y,b.q,'#05060c');
+  if(dead){ctx.strokeStyle='#ff4d6d';ctx.lineWidth=3;const X=P(b.x),Y=P(b.y);ctx.beginPath();ctx.moveTo(X-10,Y-10);ctx.lineTo(X+10,Y+10);ctx.moveTo(X+10,Y-10);ctx.lineTo(X-10,Y+10);ctx.stroke()}});
+ if(hover&&mode==='edit'&&sel>=0&&!drag)drawNode({x:hover.x,y:hover.y,q:L.inv[sel]},true,valid(hover.x,hover.y))}
+
+/* ---------- flow ---------- */
+function status(s,c){$('status').textContent=s;$('status').style.color=c||'var(--ink)'}
+function loadLevel(i,obj,g){bld=false;guestL=!!g;testing=!!obj&&!g;pvKey='';li=i;L=obj||LEVELS[i];G=parse(L);placed=[];sel=0;mode='edit';resetBalls();$('ov').classList.remove('show');$('name').textContent=obj?(g?'Shared · ':'Test · ')+L.name:(i<NB?i+1:'★'+(i-NB+1))+' · '+L.name+(i<3?'  (tutorial)':'');$('hint').textContent=L.hint;
+ buildBG();buildLines();renderUI();$('air').textContent=' · air: '+(L.drag>=1.2?'thick':L.drag>=0.6?'thin':'near vacuum');status('Place your nodes, then press Enter.');setBar()}
+function resetBalls(){balls=G.balls.map(b=>({...b,vx:0,vy:0,st:'go'}));trails=G.balls.map(()=>[]);t=0}
+function renderUI(){$('lv').innerHTML=LEVELS.map((l,i)=>`<button data-l="${i}" class="${i===li?'on':''} ${cleared[i]?'done':''}" aria-label="Level ${i+1}">${i<NB?i+1:'★'+(i-NB+1)}</button>`).join('');
+ const used=placed.map(p=>p.slot);
+ $('tray').innerHTML=L.inv.map((q,i)=>`<button class="pc ${q>0?'p':'n'} ${sel===i?'sel':''}" data-s="${i}" ${used.includes(i)||mode!=='edit'?'disabled':''} aria-label="${q>0?'Positive':'Negative'} node, size ${Math.abs(q)}">${q>0?'+':'−'}${Math.abs(q)}</button>`).join('');
+ $('play').innerHTML=(mode==='edit'?'▶ Play':'▶ Again')+'<kbd>Enter</kbd>';$('play').disabled=mode==='run';$('hintbox').classList.toggle('hide',!showHint||mode==='run'||bld)}
+const why={crash:'hit a node',wall:'hit a wall',time:'ran out of time'};
+function step(){const ns=nodes();balls.forEach((b,i)=>{if(b.st==='go')stepBall(b,i,ns)});t+=DT;if(t>TMAX)balls.forEach(b=>{if(b.st==='go')b.st='time'})}
+function play(){if(mode==='run')return;if(mode==='done'){if($('ov').classList.contains('show'))return testing?openEd('back'):guestL?openMenu():loadLevel((li+1)%LEVELS.length);resetBalls()}
+ if(!placed.length){status('Place at least one node first.','var(--mut)');return}mode='run';acc=0;status('Running…');renderUI()}
+function backToEdit(){mode='edit';resetBalls();$('ov').classList.remove('show');const used=placed.map(p=>p.slot);if(sel<0||used.includes(sel))sel=L.inv.findIndex((_,i)=>!used.includes(i));renderUI();status('Adjust your nodes, then Enter.')}
+function finish(){mode='done';const bad=balls.map((b,i)=>b.st!=='in'?`${['Gold','Mint'][i]} ball ${why[b.st]}`:null).filter(Boolean);
+ if(!bad.length){if(!testing&&li<NB){cleared[li]=1;try{localStorage.setItem('tc2-cleared',JSON.stringify(cleared))}catch(e){}}status(`Cleared in ${t.toFixed(1)} s`,'var(--b)');const last=li===LEVELS.length-1;
+  $('ovT').textContent=last?'Castle conquered':'Level clear';$('ovP').textContent=`Solved in ${t.toFixed(1)} s.`;$('next').innerHTML=(last?'Back to level 1':'Next level')+'<kbd>Enter</kbd>';if(testing){ed.ver=true;$('ovT').textContent='Level verified';$('ovP').textContent='Solved in '+t.toFixed(1)+' s. You can now save it.';$('next').innerHTML='Back to editor'}else if(guestL)$('next').innerHTML='Back to menu';$('ov').classList.add('show')}
+ else status(bad.join(' · ')+'. R to reset.','var(--pos)');renderUI()}
+let last=0,acc=0,tick=0;
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+ if(mode==='run'){acc+=dt;while(acc>=DT&&mode==='run'){step();acc-=DT;if(++tick%3===0)balls.forEach((b,i)=>{if(b.st==='go'){trails[i].push([b.x,b.y]);if(trails[i].length>500)trails[i].shift()}});if(balls.every(b=>b.st!=='go'))finish()}}
+ draw(ts);requestAnimationFrame(loop)}
+
+/* ---------- fit board to screen ---------- */
+function fit(){const s=$('stage'),w=s.clientWidth,h=s.clientHeight,sc=Math.min(w/768,h/432);const W=Math.floor(768*sc),H=Math.floor(432*sc);$('board').style.width=W+'px';$('board').style.height=H+'px'}
+const ro=new ResizeObserver(fit);ro.observe($('stage'));
+
+/* ---------- input ---------- */
+function cell(e){const r=cv.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width*32,fy=(e.clientY-r.top)/r.height*18;return{x:Math.floor(fx)+.5,y:Math.floor(fy)+.5,fx,fy}}
+cv.addEventListener('pointermove',e=>{const c=cell(e);hover=c;if(bld){if(e.buttons&1)paint(c);return}if(drag){drag.moved=drag.moved||Math.hypot(c.fx-drag.sx,c.fy-drag.sy)>.5;if(drag.moved&&valid(c.x,c.y,drag.n)&&(drag.n.x!==c.x||drag.n.y!==c.y)){drag.n.x=c.x;drag.n.y=c.y;buildLines()}}});
+cv.addEventListener('pointerleave',()=>{hover=null});
+cv.addEventListener('pointerdown',e=>{if(bld){lastC='';paint(cell(e));return}if(mode==='run')return;if(mode==='done')backToEdit();const c=cell(e);hover=c;
+ const hit=placed.find(n=>Math.hypot(n.x-c.fx,n.y-c.fy)<.7);
+ if(hit){drag={n:hit,sx:c.fx,sy:c.fy,moved:false};cv.setPointerCapture(e.pointerId);return}
+ if(sel>=0&&valid(c.x,c.y)){placed.push({x:c.x,y:c.y,q:L.inv[sel],slot:sel});if(showHint){showHint=false;$('help').classList.remove('on')}const used=placed.map(p=>p.slot);sel=L.inv.findIndex((_,i)=>!used.includes(i));buildLines();renderUI();status(sel<0?'All placed. Enter to play.':'Placed.')}
+ else if(sel>=0)status('Can’t place there.','var(--mut)')});
+cv.addEventListener('pointerup',()=>{if(drag&&!drag.moved){placed=placed.filter(n=>n!==drag.n);sel=drag.n.slot;buildLines();renderUI();status('Picked it back up.')}drag=null});
+$('tray').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){sel=+b.dataset.s;renderUI()}});
+$('lv').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)loadLevel(+b.dataset.l)});
+$('play').onclick=play;$('reset').onclick=backToEdit;$('next').onclick=()=>testing?openEd('back'):guestL?openMenu():loadLevel((li+1)%LEVELS.length);
+$('clear').onclick=()=>{placed=[];backToEdit();sel=0;buildLines();renderUI()};
+const toggleLines=()=>{showLines=!showLines;$('lines').classList.toggle('on',showLines)};const toggleHint=()=>{showHint=!showHint;$('help').classList.toggle('on',showHint);renderUI()};
+$('lines').onclick=toggleLines;$('help').onclick=toggleHint;
+addEventListener('keydown',e=>{if(bld||['INPUT','SELECT'].includes(e.target.tagName))return;const k=e.key.toLowerCase();if(!$('menuov').hidden){if(k==='escape')closeMenu();return}if(k==='m')return openMenu();
+ if(k==='enter'){e.preventDefault();play()}else if(k==='r')backToEdit();else if(k==='c')$('clear').click();else if(k==='f')toggleLines();else if(k==='h')toggleHint();
+ else if(k==='escape'){sel=-1;renderUI()}else if(/^[1-9]$/.test(k)&&mode==='edit'){const i=+k-1;if(i<L.inv.length&&!placed.some(p=>p.slot===i)){sel=i;renderUI()}}});
+/* ---------- level editor ---------- */
+const NB=LEVELS.length;let customs=[],bld=false,testing=false,ed=null,lastC='',delArm=false,guestL=false;
+try{customs=JSON.parse(localStorage.getItem('tc2-custom')||'[]')}catch(e){}
+LEVELS.push(...customs);
+const TOOLS=[['wall','Wall'],['floor','Erase'],['m:A','Ball A'],['m:a','Goal A'],['m:B','Ball B'],['m:b','Goal B'],['m:P','Sentry +'],['m:N','Sentry −'],['m:u','Pad +'],['m:d','Pad −'],['e:1,0','Field →'],['e:-1,0','Field ←'],['e:0,-1','Field ↑'],['e:0,1','Field ↓'],['g:1','Mag ⊙'],['g:-1','Mag ⊗'],['z','No field']];
+const blank=()=>({map:Array.from({length:18},(_,y)=>Array.from({length:32},(_,x)=>y&&x&&y<17&&x<31?'.':'#')),zg:Array.from({length:18},()=>Array(32).fill(null)),qa:1,qb:1,drag:1.5,gr:1.5,inv:[2],name:'My level',hint:'',tool:'wall',ver:false,ci:null});
+function toLevel(){const zones=[];ed.zg.forEach((r,y)=>{let s=null;const fl=x=>{if(s)zones.push({...s.z,x:s.x,y,w:x-s.x,h:1});s=null};r.forEach((z,x)=>{const k=z&&ed.map[y][x]!=='#'?z:null;if(s&&k&&JSON.stringify(k)===JSON.stringify(s.z))return;fl(x);if(k)s={z:k,x}});fl(32)});
+ return{name:ed.name||'My level',hint:ed.hint||'Your own level.',preview:false,qa:ed.qa,qb:ed.qb,drag:ed.drag,gr:ed.gr,inv:[...ed.inv],map:ed.map.map(r=>r.join('')),zones}}
+function fromLevel(l){const e=blank();e.map=l.map.map(r=>[...r]);(l.zones||[]).forEach(z=>{for(let y=z.y;y<z.y+z.h;y++)for(let x=z.x;x<z.x+z.w;x++)e.zg[y][x]=z.t==='E'?{t:'E',dx:z.dx,dy:z.dy}:{t:'B',s:z.s}});
+ Object.assign(e,{qa:l.qa,qb:l.qb||1,drag:l.drag,gr:l.gr,inv:[...l.inv],name:l.name,hint:l.hint});return e}
+const em=m=>{$('em').textContent=m||''};
+const setBar=()=>{$('edbar').hidden=!bld;$('trbar').hidden=bld;$('edit').hidden=!testing};
+function rebuild(){L=toLevel();G=parse(L);placed=[];sel=-1;mode='edit';pvKey='';resetBalls();buildBG();buildLines();$('ov').classList.remove('show');renderUI();
+ if(ed.ci==null)try{localStorage.setItem('tc2-draft',JSON.stringify(ed))}catch(e){}}
+function chg(){ed.ver=false;delArm=false;rebuild();em('Not tested yet: press Test and solve it to unlock Save.')}
+function edUI(){const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+ const S=(k,o,v,l)=>`<span class="lab">${l}</span><select data-k="${k}" aria-label="${l}">${o.map(([a,x])=>`<option value="${x}"${x==v?' selected':''}>${a}</option>`).join('')}</select>`;
+ $('edtools').innerHTML=TOOLS.map(([id,l])=>`<button data-t="${id}" class="${ed.tool===id?'on':''}">${l}</button>`).join('')
+ +S('qa',[['+',1],['−',-1]],ed.qa,'Ball A')+S('qb',[['+',1],['−',-1]],ed.qb,'Ball B')+S('drag',[['thick',1.5],['thin',.8],['vacuum',.3]],ed.drag,'Air')+S('gr',[['small',1.2],['medium',1.5],['large',2]],ed.gr,'Goal')
+ +'<span class="lab">Tray (tap to remove)</span>'+ed.inv.map((q,i)=>`<button class="pc ${q>0?'p':'n'}" data-rm="${i}">${q>0?'+':'−'}${Math.abs(q)} ✕</button>`).join('')
+ +'<span class="lab">add</span>'+[2,1,-1,-2].map(q=>`<button data-add="${q}">${q>0?'+':'−'}${Math.abs(q)}</button>`).join('')
+ +`<input data-n="name" value="${esc(ed.name)}" maxlength="30" placeholder="Name" aria-label="Level name"><input data-n="hint" value="${esc(ed.hint)}" maxlength="120" placeholder="Hint (optional)" aria-label="Hint">`
+ +`<button id="etest">▶ Test</button><button id="esave" ${ed.ver?'':'disabled'}>💾 Save</button><button id="enew">New</button><button id="edel">${delArm?'Sure? Delete':'Delete'}</button><button id="eexit">Exit</button>`}
+function paint(c){const X=Math.min(31,Math.max(0,Math.floor(c.fx))),Y=Math.min(17,Math.max(0,Math.floor(c.fy))),t=ed.tool,M=ed.map,k=t+X+','+Y;if(k===lastC)return;lastC=k;
+ if(t==='wall'){M[Y][X]='#';ed.zg[Y][X]=null}else if(t==='floor'){M[Y][X]='.';ed.zg[Y][X]=null}else if(t==='z')ed.zg[Y][X]=null;
+ else if(t[0]==='m'){const ch=t[2];if('ABab'.includes(ch))M.forEach(r=>r.forEach((v,x)=>{if(v===ch)r[x]='.'}));M[Y][X]=ch;ed.zg[Y][X]=null}
+ else if(M[Y][X]!=='#'){if(t[0]==='e'){const[dx,dy]=t.slice(2).split(',').map(Number);ed.zg[Y][X]={t:'E',dx,dy}}else ed.zg[Y][X]={t:'B',s:+t.slice(2)}}
+ chg()}
+function openEd(w){if(bld)return;if(w==='back'){if(!testing)return}else{let d=null;if(w==='draft')try{d=JSON.parse(localStorage.getItem('tc2-draft'))}catch(e){}
+  ed=typeof w==='number'?{...fromLevel(customs[w]),ci:w,ver:!!customs[w].own}:d&&d.map&&d.zg?d:blank()}
+ bld=true;testing=false;guestL=false;li=999;lastC='';closeMenu();setBar();rebuild();edUI();em(ed.ver?'Verified: you can save it.':'Not tested yet: press Test and solve it to unlock Save.')}
+function etest(){const l=toLevel(),has=c=>l.map.some(r=>r.includes(c));
+ if(!has('A')||!has('a')||has('B')!==has('b'))return em('Needs Ball A and Goal A (Ball B and Goal B only come as a pair).');
+ if(!ed.inv.length)return em('Add at least one node to your tray.');bld=false;loadLevel(999,l)}
+$('edit').onclick=()=>openEd('back');
+$('edbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.t){ed.tool=d.t;edUI()}else if(d.add){if(ed.inv.length<4){ed.inv.push(+d.add);chg();edUI()}else em('Tray holds up to 4 nodes.')}
+ else if(d.rm!==undefined){ed.inv.splice(+d.rm,1);chg();edUI()}
+ else if(b.id==='etest')etest();
+ else if(b.id==='esave'){if(!ed.ver)return;const l={...toLevel(),own:true};if(ed.ci==null){customs.push(l);ed.ci=customs.length-1;try{localStorage.removeItem('tc2-draft')}catch(e){}}else customs[ed.ci]=l;saveCustom();renderUI();em('Saved as ★'+(ed.ci+1)+'. Find it under Menu → My levels.')}
+ else if(b.id==='enew'){ed=blank();chg();edUI()}
+ else if(b.id==='edel'){if(ed.ci==null){ed=blank();chg();edUI();return em('Cleared the draft.')}if(!delArm){delArm=true;edUI();return em('Click Delete again to remove this saved level.')}
+  customs.splice(ed.ci,1);saveCustom();ed=blank();chg();edUI();renderUI();em('Deleted.')}
+ else if(b.id==='eexit')loadLevel(ed.ci!=null?NB+ed.ci:0)});
+$('edbar').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){ed[k]=+e.target.value;chg();edUI()}});
+$('edbar').addEventListener('input',e=>{const n=e.target.dataset.n;if(n)ed[n]=e.target.value});
+function saveCustom(){try{localStorage.setItem('tc2-custom',JSON.stringify(customs))}catch(e){}LEVELS.length=NB;LEVELS.push(...customs)}
+/* ---------- menu + sharing ---------- */
+let mtab='play',mmsg='',codeText='',myDel=-1,dbx=null,usrx=null,uid=null,commList=[],myShared=[],commMsg='',dbp=null;
+const E=(t,x,c,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;if(f)e.onclick=f;return e};
+const flash=m=>{mmsg=m;drawMenu()};
+function clean(o){try{if(!o||!Array.isArray(o.map)||o.map.length!==18)return null;const M=o.map;if(!M.every(r=>typeof r==='string'&&/^[#.ABabPNpnud]{32}$/.test(r)))return null;
+ const J=M.join(''),c=ch=>J.split(ch).length-1;if(c('A')!==1||c('a')!==1||c('B')!==c('b')||c('B')>1)return null;
+ const q=v=>[1,-1,2,-2].includes(v);if(!q(o.qa)||(c('B')&&!q(o.qb)))return null;const inv=o.inv;if(!Array.isArray(inv)||!inv.length||inv.length>4||!inv.every(q))return null;
+ const d=+o.drag,g=+o.gr;if(!(d>=.1&&d<=3&&g>=.5&&g<=3))return null;const zs=[],I=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
+ if(o.zones){if(!Array.isArray(o.zones)||o.zones.length>600)return null;for(const z of o.zones){if(!z||!I(z.x,0,31)||!I(z.y,0,17)||!I(z.w,1,32)||!I(z.h,1,18)||z.x+z.w>32||z.y+z.h>18)return null;
+  if(z.t==='E'&&I(z.dx,-1,1)&&I(z.dy,-1,1)&&(z.dx||z.dy))zs.push({t:'E',dx:z.dx,dy:z.dy,x:z.x,y:z.y,w:z.w,h:z.h});else if(z.t==='B'&&(z.s===1||z.s===-1))zs.push({t:'B',s:z.s,x:z.x,y:z.y,w:z.w,h:z.h});else return null}}
+ return{name:String(o.name||'Level').slice(0,30),hint:String(o.hint||'').slice(0,120)||'A shared level.',preview:false,qa:o.qa,qb:c('B')?o.qb:1,drag:d,gr:g,inv:[...inv],map:[...M],zones:zs}}catch(e){return null}}
+const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function pipeZ(u,C){const s=new C('deflate-raw'),w=s.writable.getWriter(),r=s.readable.getReader();w.write(u).catch(()=>{});w.close().catch(()=>{});const a=[];let n=0;for(;;){const{done,value}=await r.read();if(done)break;n+=value.length;if(n>200000)throw 0;a.push(value)}const o=new Uint8Array(n);let p=0;a.forEach(x=>{o.set(x,p);p+=x.length});return o}
+async function encode(l){const J=l.map.join('');let rle='',i=0;while(i<J.length){let j=i;while(j<J.length&&J[j]===J[i])j++;rle+=J[i]+(j-i>1?j-i:'');i=j}
+ const z=[];(l.zones||[]).forEach(q=>z.push(...(q.t==='E'?[0,q.dx,q.dy]:[1,q.s,0]),q.x,q.y,q.w,q.h));
+ const u=Uint8Array.from(unescape(encodeURIComponent(JSON.stringify([l.name,l.hint,l.qa,l.qb,l.drag,l.gr,l.inv,rle,z]))),c=>c.charCodeAt(0));
+ if(typeof CompressionStream==='undefined')return 'TC2:'+b64(u);try{return 'TC2z:'+b64(await pipeZ(u,CompressionStream))}catch(e){return 'TC2:'+b64(u)}}
+async function decode(s){try{s=s.trim().replace(/\s+/g,'');let o;
+ if(s.startsWith('TC1:'))o=JSON.parse(decodeURIComponent(escape(atob(s.slice(4)))));
+ else{const zc=s.startsWith('TC2z:');if(!zc&&!s.startsWith('TC2:'))return null;let u=unb64(s.slice(zc?5:4));if(zc)u=await pipeZ(u,DecompressionStream);
+  const[name,hint,qa,qb,drag,gr,inv,rle,z]=JSON.parse(decodeURIComponent(escape(String.fromCharCode(...u)))),map=[];let J='';
+  rle.replace(/([^\d])(\d*)/g,(m,c,n)=>{const k=n?+n:1;if(J.length+k>576)throw 0;J+=c.repeat(k)});if(J.length!==576)return null;for(let y=0;y<18;y++)map.push(J.slice(y*32,y*32+32));
+  const zones=[];for(let k=0;k+6<z.length;k+=7)zones.push(z[k]?{t:'B',s:z[k+1],x:z[k+3],y:z[k+4],w:z[k+5],h:z[k+6]}:{t:'E',dx:z[k+1],dy:z[k+2],x:z[k+3],y:z[k+4],w:z[k+5],h:z[k+6]});
+  o={name,hint,qa,qb,drag,gr,inv,map,zones}}
+ return clean(o)}catch(e){return null}}
+async function showCode(l){codeText=await encode(l);mtab='code';mmsg='Code ready: copy it and send it to a friend.';try{navigator.clipboard.writeText(codeText).then(()=>flash('Code copied to your clipboard.'),()=>{})}catch(e){}drawMenu()}
+async function dbInit(){try{if(!window.claude||!claude.use)return;dbx=await claude.use('db');usrx=await claude.use('user');uid=dbx&&usrx?await usrx.id():null;if(uid)loadComm()}catch(e){dbx=null}}
+async function loadComm(){if(!dbx||!uid){commMsg='Online sharing needs the shared page. Share codes always work.';return drawMenu()}commMsg='Loading…';drawMenu();
+ try{const s=await dbx.collection('shared').get();commList=[];myShared=[];
+  s.docs.forEach(d=>{const v=d.data()||{},a=Array.isArray(v.levels)?v.levels.slice(0,10):[];a.forEach(o=>{const l=clean(o);if(l){commList.push({l,uid:d.id});if(d.id===uid)myShared.push(l.name)}})});
+  const ps=await usrx.profiles([...new Set(commList.map(c=>c.uid))]);commList.forEach(c=>c.by=(ps[c.uid]&&ps[c.uid].name)||'Someone');commMsg=commList.length?'':'No shared levels yet. Be the first!'}catch(e){commMsg='Could not load shared levels.'}drawMenu()}
+async function setShared(fn,ok){try{const r=dbx.doc('shared/'+uid),s=await r.get();let a=s.exists&&Array.isArray((s.data()||{}).levels)?s.data().levels:[];a=fn(a);if(!a)return;await r.set({levels:a});await loadComm();flash(ok)}catch(e){flash('Could not update your shared levels.')}}
+const shareOnline=n=>setShared(a=>{const{own,...l}=customs[n];a=a.filter(o=>o&&o.name!==l.name);if(a.length>=10){flash('You can share up to 10 levels. Unshare one first.');return null}a.push(l);return a},'Shared online: everyone with this page can play it.');
+const unshare=name=>setShared(a=>a.filter(o=>o&&o.name!==name),'Removed from the community list.');
+function openMenu(){if(!dbp)dbp=dbInit();$('menuov').hidden=false;if(mtab==='comm'&&uid)loadComm();else drawMenu()}
+function closeMenu(){$('menuov').hidden=true}
+function drawMenu(){const p=E('div',null,'mp');p.setAttribute('role','dialog');p.setAttribute('aria-label','Game menu');const top=E('div',null,'tabs');
+ [['play','Campaign'],['mine','My levels'],['comm','Community'],['code','Share code']].forEach(([k,l])=>top.append(E('button',l,k===mtab?'on':'',()=>{mtab=k;mmsg='';if(k==='comm')loadComm();else drawMenu()})));
+ top.append(E('span',null,'grow'),E('button','✕ Close',null,closeMenu));p.append(top);if(mmsg)p.append(E('p',mmsg,'status'));
+ if(mtab==='play'){const g=E('div',null,'grid');LEVELS.slice(0,NB).forEach((l,i)=>g.append(E('button',(i+1)+' · '+l.name,(i===li?'on ':'')+(cleared[i]?'done':''),()=>{loadLevel(i);closeMenu()})));p.append(g)}
+ else if(mtab==='mine'){const r=E('div',null,'row');r.append(E('button','＋ New level',null,()=>openEd('new')),E('button','Continue draft',null,()=>openEd('draft')));p.append(r);
+  if(!customs.length)p.append(E('p','No saved levels yet. Build one, test it, and it shows up here.','dim'));
+  customs.forEach((l,n)=>{const r=E('div',null,'row');r.append(E('b','★'+(n+1)+' '+l.name,'grow'),E('button','Play',null,()=>{loadLevel(NB+n);closeMenu()}),E('button','Edit',null,()=>openEd(n)),E('button','Copy code',null,()=>showCode(l)));
+   if(l.own&&uid)r.append(myShared.includes(l.name)?E('button','Unshare',null,()=>unshare(l.name)):E('button','Share online',null,()=>shareOnline(n)));
+   r.append(E('button',myDel===n?'Sure? Delete':'Delete',null,()=>{if(myDel!==n){myDel=n;return drawMenu()}myDel=-1;customs.splice(n,1);saveCustom();renderUI();drawMenu()}));p.append(r)})}
+ else if(mtab==='comm'){p.append(E('button','↻ Refresh',null,loadComm));if(commMsg)p.append(E('p',commMsg,'dim'));
+  commList.forEach(c=>{const r=E('div',null,'row');r.append(E('b',c.l.name,'grow'),E('span','by '+(c.uid===uid?'you':c.by),'dim'),E('button','Play',null,()=>{loadLevel(999,c.l,true);closeMenu()}),E('button','Add to mine',null,()=>{customs.push(c.l);saveCustom();renderUI();flash('Added to My levels as ★'+customs.length+'.')}));p.append(r,E('div',c.l.hint,'dim'))})}
+ else{p.append(E('p','Copy a level’s code to send it to a friend, or paste a code you received.','dim'));const ta=E('textarea');ta.value=codeText;ta.setAttribute('aria-label','Level code');ta.oninput=()=>{codeText=ta.value};p.append(ta);
+  p.append(E('button','Import code',null,async()=>{const l=await decode(codeText);if(!l)return flash('That code did not work.');customs.push(l);saveCustom();renderUI();codeText='';mtab='mine';flash('Imported as ★'+customs.length+'.')}))}
+ $('menuov').replaceChildren(p)}
+$('menu').onclick=openMenu;
+loadLevel(0);fit();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
